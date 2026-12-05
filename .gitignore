@@ -1,0 +1,16 @@
+# Python ortamı ve önbellek
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Veri setleri (çok büyük, uygulama için gerekmiyor)
+datasets/
+FabriDFabric Defect Detection Dataset/
+TextileClass-7 Dataset for Fabric Material Classif*/
+
+# Eğitim çıktıları ve hazır ağırlıklar
+runs/
+models/runs/
+models/pretrained/
+/*.pt
