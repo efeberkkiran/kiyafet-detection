@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import re
 import shutil
@@ -9,6 +10,10 @@ import tempfile
 import zipfile
 from collections import Counter
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 
 
@@ -18,9 +23,15 @@ LOCAL_DATASET = (
     / "FabriDFabric Defect Detection Dataset"
     / "Febric Defect Detection and Segm.yolov11(annotation dataset)"
 )
-DEFAULT_OUTPUT = PROJECT_DIR / "datasets" / "fabricguard_v2"
+DEFAULT_OUTPUT = PROJECT_DIR / "datasets" / "fabricguard_v4"
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
-CLASS_NAMES = ["hole", "stain", "tear"]
+CLASS_NAMES = ["hole_or_tear", "stain"]
+FABRICSPOT_DATASET_ID = "6574nhzm8x"
+FABRICSPOT_SPLIT_FOLDERS = {
+    "train": "951c1803-6fca-4797-b17a-a41d8bcbaf59",
+    "valid": "0f18c7ae-1915-4618-b653-a9e3b66afb05",
+    "test": "6fe82d71-2d01-44a8-9118-ea6a256e26df",
+}
 
 
 def normalized_name(value: str) -> str:
@@ -113,12 +124,10 @@ def class_mapping(names: dict[int, str], source: str) -> dict[int, int | None]:
             "missing yarn" in name or "yarn missing" in name
         ):
             result[class_id] = None
-        elif "needle" in name or "hole" in name:
+        elif any(token in name for token in ("needle", "hole", "tear", "rip")):
             result[class_id] = 0
         elif "stain" in name:
             result[class_id] = 1
-        elif "tear" in name or "rip" in name:
-            result[class_id] = 2
         else:
             raise ValueError(
                 f"Unrecognized class '{raw_name}' in the {source} dataset. "
@@ -167,6 +176,165 @@ def detection_coordinates(parts: list[str], label_path: Path, line: str) -> list
         str(x_max - x_min),
         str(y_max - y_min),
     ]
+
+
+def fetch_json(url: str) -> object:
+    request = Request(
+        url,
+        headers={
+            "Accept": "application/vnd.mendeley-public-dataset.1+json",
+            "User-Agent": "FabricGuard-AI-dataset-preparation/1.0",
+        },
+    )
+    with urlopen(request, timeout=60) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def fetch_file_manifest(split: str) -> list[dict]:
+    query = urlencode(
+        {
+            "folder_id": FABRICSPOT_SPLIT_FOLDERS[split],
+            "version": "1",
+            "$start": "0",
+            "$limit": "1000",
+        }
+    )
+    url = f"https://data.mendeley.com/public-api/datasets/{FABRICSPOT_DATASET_ID}/files?{query}"
+    result = fetch_json(url)
+    if not isinstance(result, list):
+        raise ValueError(f"Unexpected FabricSpotDefect file listing for {split}.")
+    return result
+
+
+def download_source_file(file_info: dict, destination: Path) -> None:
+    content = file_info.get("content_details", {})
+    url = content.get("download_url")
+    if not url:
+        raise ValueError(f"No download link for source file {file_info.get('filename')}.")
+
+    expected_size = int(content.get("size", file_info.get("size", 0)))
+    expected_hash = content.get("sha256_hash")
+    last_error: Exception | None = None
+    for attempt in range(3):
+        try:
+            request = Request(
+                url,
+                headers={"User-Agent": "FabricGuard-AI-dataset-preparation/1.0"},
+            )
+            digest = hashlib.sha256()
+            total = 0
+            with urlopen(request, timeout=90) as response, destination.open("wb") as output:
+                while chunk := response.read(1024 * 1024):
+                    output.write(chunk)
+                    digest.update(chunk)
+                    total += len(chunk)
+            if expected_size and total != expected_size:
+                raise IOError(
+                    f"Downloaded size mismatch for {file_info['filename']}: {total} != {expected_size}"
+                )
+            if expected_hash and digest.hexdigest() != expected_hash:
+                raise IOError(f"SHA-256 mismatch for {file_info['filename']}.")
+            return
+        except (HTTPError, URLError, TimeoutError, OSError) as error:
+            last_error = error
+            destination.unlink(missing_ok=True)
+            if attempt == 2:
+                break
+    raise RuntimeError(
+        f"Could not download {file_info.get('filename')}: {last_error}"
+    )
+
+
+def add_fabricspot_split(
+    split: str,
+    output_root: Path,
+) -> int:
+    """Add the original, separately split spot annotations as the stain class."""
+    files = fetch_file_manifest(split)
+    file_by_name = {item.get("filename"): item for item in files}
+    annotation_info = next(
+        (item for item in files if item.get("filename") == "_annotations.coco.json"),
+        None,
+    )
+    if annotation_info is None:
+        raise FileNotFoundError(f"FabricSpotDefect COCO annotations missing for {split}.")
+
+    source_metadata = output_root / "source_metadata" / "FabricSpotDefect"
+    source_metadata.mkdir(parents=True, exist_ok=True)
+    annotation_path = source_metadata / f"{split}_annotations.coco.json"
+    download_source_file(annotation_info, annotation_path)
+    annotation_data = json.loads(annotation_path.read_text(encoding="utf-8"))
+
+    spot_ids = {
+        int(category["id"])
+        for category in annotation_data.get("categories", [])
+        if "spot" in normalized_name(str(category.get("name", "")))
+    }
+    if not spot_ids:
+        raise ValueError(f"No spot category found in FabricSpotDefect {split} annotations.")
+
+    annotations_by_image: dict[int, list[dict]] = {}
+    for annotation in annotation_data.get("annotations", []):
+        if int(annotation.get("category_id", -1)) in spot_ids:
+            annotations_by_image.setdefault(int(annotation["image_id"]), []).append(annotation)
+
+    image_infos = annotation_data.get("images", [])
+    if not image_infos:
+        raise ValueError(f"No images listed in FabricSpotDefect {split} annotations.")
+    for image_info in image_infos:
+        name = image_info.get("file_name")
+        if name not in file_by_name:
+            raise FileNotFoundError(
+                f"Annotated FabricSpotDefect image is missing from its {split} folder: {name}"
+            )
+
+    target_images = output_root / "images" / split
+    target_labels = output_root / "labels" / split
+    target_images.mkdir(parents=True, exist_ok=True)
+    target_labels.mkdir(parents=True, exist_ok=True)
+
+    def download_one(image_info: dict) -> None:
+        source_info = file_by_name[image_info["file_name"]]
+        output_name = f"fabricspot__{image_info['file_name']}"
+        download_source_file(source_info, target_images / output_name)
+
+    downloaded = 0
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        futures = [executor.submit(download_one, image_info) for image_info in image_infos]
+        for future in as_completed(futures):
+            future.result()
+            downloaded += 1
+            if downloaded % 100 == 0 or downloaded == len(image_infos):
+                print(f"FabricSpotDefect {split}: {downloaded}/{len(image_infos)} image")
+
+    box_count = 0
+    for image_info in image_infos:
+        image_width = int(image_info["width"])
+        image_height = int(image_info["height"])
+        label_rows: list[str] = []
+        for annotation in annotations_by_image.get(int(image_info["id"]), []):
+            x, y, width, height = (float(value) for value in annotation["bbox"])
+            x_min = min(max(x, 0.0), float(image_width))
+            y_min = min(max(y, 0.0), float(image_height))
+            x_max = min(max(x + width, 0.0), float(image_width))
+            y_max = min(max(y + height, 0.0), float(image_height))
+            if x_max <= x_min or y_max <= y_min:
+                continue
+            center_x = (x_min + x_max) / (2 * image_width)
+            center_y = (y_min + y_max) / (2 * image_height)
+            box_width = (x_max - x_min) / image_width
+            box_height = (y_max - y_min) / image_height
+            label_rows.append(
+                f"1 {center_x:.8f} {center_y:.8f} {box_width:.8f} {box_height:.8f}"
+            )
+        output_name = f"fabricspot__{image_info['file_name']}"
+        (target_labels / f"{Path(output_name).stem}.txt").write_text(
+            "\n".join(label_rows) + ("\n" if label_rows else ""),
+            encoding="utf-8",
+        )
+        box_count += len(label_rows)
+
+    return box_count
 
 
 def copy_split(
@@ -243,13 +411,13 @@ def copy_split(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Prepare a local 3-class FabricGuard YOLO dataset."
+        description="Prepare a local 2-class FabricGuard YOLO dataset."
     )
     parser.add_argument(
         "--tear-zip",
         type=Path,
         default=None,
-        help="Path to the downloaded WNW YOLOv11 ZIP. Defaults to the newest WNW ZIP in Downloads.",
+        help="Path to the downloaded WNW YOLO ZIP. Defaults to the newest WNW ZIP in Downloads.",
     )
     parser.add_argument(
         "--output",
@@ -307,9 +475,29 @@ def main() -> None:
                 exclusions[f"{split}:{source_name}"] += excluded
                 missing_labels[f"{split}:{source_name}"] += no_label
 
-    if not any(key.endswith(":2") and value for key, value in class_totals.items()):
+    for split in ("train", "valid", "test"):
+        spot_boxes = add_fabricspot_split(split, staging_root)
+        class_totals[f"{split}:1"] += spot_boxes
+
+    attribution = (
+        "FabricSpotDefect: An Annotated Dataset for Identifying Spot Defects in Different Fabric Types\n"
+        "Creators: Sumaya, Farzana Islam, Md. Fahad Monir, Ashraful Islam\n"
+        "Mendeley Data, Version 1, DOI: https://doi.org/10.17632/6574nhzm8x.1\n"
+        "License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)\n"
+        "FabricGuard uses only the original train/valid/test images and the spot annotations, mapped to the stain class.\n"
+        "The images and COCO annotation files are preserved in this dataset folder.\n"
+    )
+    (staging_root / "source_metadata" / "FabricSpotDefect" / "ATTRIBUTION.txt").write_text(
+        attribution,
+        encoding="utf-8",
+    )
+
+    if not any(
+        "tear" in normalized_name(name) or "rip" in normalized_name(name)
+        for name in tear_classes.values()
+    ):
         raise ValueError(
-            "No tear annotations were found in the downloaded dataset. "
+            "No tear class was found in the downloaded dataset. "
             f"Prepared files remain in {staging_root}; the original data is unchanged."
         )
 
@@ -318,22 +506,22 @@ def main() -> None:
         "train: images/train\n"
         "val: images/valid\n"
         "test: images/test\n"
-        "nc: 3\n"
+        "nc: 2\n"
         "names:\n"
-        "  0: hole\n"
+        "  0: hole_or_tear\n"
         "  1: stain\n"
-        "  2: tear\n"
     )
     (staging_root / "data.yaml").write_text(yaml_text, encoding="utf-8")
 
-    staging_root.rename(output_root)
+    shutil.move(str(staging_root), str(output_root))
     print(f"Prepared dataset: {output_root}")
-    print("Classes: hole (needle marks merged), stain, tear")
+    print("Classes: hole/tear (needle marks merged), stain")
+    print("FabricSpotDefect original images were added to all three matching splits as stain examples.")
     print("Images with only missing-yarn labels were excluded rather than mislabeled as clean.")
     for split in ("train", "valid", "test"):
         counts = {
             CLASS_NAMES[class_id]: class_totals.get(f"{split}:{class_id}", 0)
-            for class_id in range(3)
+            for class_id in range(len(CLASS_NAMES))
         }
         print(f"{split}: defect boxes={counts}")
     print(f"Excluded missing-yarn-only images: {dict(exclusions)}")

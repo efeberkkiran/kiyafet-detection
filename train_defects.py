@@ -6,23 +6,23 @@ from ultralytics import YOLO
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
-DATASET_DIR = PROJECT_DIR / "datasets" / "fabricguard_v2"
+DATASET_DIR = PROJECT_DIR / "datasets" / "fabricguard_v4"
 DATA_YAML = DATASET_DIR / "data.yaml"
-STARTING_WEIGHTS = PROJECT_DIR / "models" / "pretrained" / "yolo26n.pt"
 APP_MODEL = PROJECT_DIR / "models" / "defect_detector_yolo26n.pt"
+STARTING_WEIGHTS = APP_MODEL
 BACKUP_MODEL = (
     PROJECT_DIR
     / "models"
     / "archive"
-    / "defect_detector_yolo26n_before_class_cleanup.pt"
+    / "defect_detector_yolo26n_before_hole_tear_merge.pt"
 )
 RUNS_DIR = PROJECT_DIR / "models" / "runs" / "detect"
-RUN_NAME = "fabricguard_v2_yolo26n"
+RUN_NAME = "fabricguard_v4_finetune_yolo26n"
 
-EPOCHS = 80
-PATIENCE = 20
+EPOCHS = 50
+PATIENCE = 15
 IMAGE_SIZE = 640
-BATCH_SIZE = 8
+BATCH_SIZE = 16
 DEVICE = 0 if torch.cuda.is_available() else "cpu"
 
 if not DATA_YAML.is_file():

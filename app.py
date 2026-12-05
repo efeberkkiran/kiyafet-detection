@@ -36,13 +36,15 @@ FABRIC_NAMES_TR = {
 }
 
 DEFECT_NAMES_TR = {
-    "needle mark defect": "Delik",
-    "hole defect": "Delik",
+    "needle mark defect": "Delik / yırtık",
+    "hole defect": "Delik / yırtık",
     "missing yarn defect": "Eksik iplik",
     "stain defect": "Leke",
-    "hole": "Delik",
+    "hole": "Delik / yırtık",
+    "hole_or_tear": "Delik / yırtık",
+    "damage": "Delik / yırtık",
     "stain": "Leke",
-    "tear": "Yırtık",
+    "tear": "Delik / yırtık",
 }
 
 
@@ -197,8 +199,10 @@ if any(is_removed_defect(name) for name in raw_name_by_id.values()):
         "Eksik iplik sınıfı eski ağırlıklarda bulunduğu için tahminlerden gizleniyor; "
         "yeni eğitimde bu sınıf kaldırılacak."
     )
-if "Yırtık" not in visible_defect_names:
-    st.caption("Yırtık tahmini, yeni kusur modeli eğitilince kullanılabilir olacak.")
+if not any(name in visible_defect_names for name in ("Delik / yırtık", "Yırtık")):
+    st.caption(
+        "Delik / yırtık tahmini, yeni kusur modeli eğitilince kullanılabilir olacak."
+    )
 
 uploaded_file = st.file_uploader(
     "Bir kumaş fotoğrafı seç",
