@@ -37,6 +37,28 @@ Başlangıç veri kümesinde 619 eğitim leke kutusu vardı; FabricSpotDefect'te
 
 Hazırlanan `fabricguard_v4` dağılımı: train 2.908 görüntü (2.860 delik/yırtık, 2.799 leke kutusu), valid 762 görüntü (483, 725), test 613 görüntü (758, 686). Kutular görüntülerdeki nesne örneklerini sayar; bir fotoğrafta birden fazla kusur olabilir.
 
+## Temizlenmiş veri seti (fabricguard_v5)
+
+`fabricguard_v4` denetiminde üç veri sorunu bulundu. `v4` ve özgün kaynaklar değiştirilmeden, bu sorunlu görselleri dışarıda bırakan yeni bir kopya oluşturulur:
+
+    python build_dataset_v5.py
+
+1. **FabricSpotDefect boyut uyuşmazlığı (228 görsel, 762 leke kutusu):** Dosyadaki piksel boyutu (ör. 4032×3024) COCO etiketindeki boyutla (3024×4032) uyuşmuyor. Kutular COCO boyutuna göre ölçeklendiği için bu görsellerde leke kutuları büyük olasılıkla yanlış yerde duruyordu. Doğru dönüş yönü görselden görsele değiştiği için kutular otomatik döndürülmedi; görseller dışarıda bırakıldı.
+2. **Etiketsiz eksik iplik (69 görsel):** Özgün veride eksik iplik etiketi de taşıyan görsellerde bu bölgeler v4'te etiketsiz kalmıştı ve modele kusursuz alan gibi gösteriliyordu.
+3. **Bölümler arası tekrar (53 görsel):** Aynı orijinal fotoğrafın Roboflow kopyaları farklı bölümlerdeydi (ör. hem train hem test). Fotoğraf test > valid > train önceliğiyle yalnızca bir bölümde tutuldu.
+
+Çıkarılan her görsel nedeniyle birlikte `datasets/fabricguard_v5/excluded_images.csv` dosyasında listelenir.
+
+| Bölüm | Görsel (v4 → v5) | Delik / yırtık kutusu | Leke kutusu | Kusursuz görsel |
+|---|---|---|---|---|
+| train | 2.908 → 2.622 | 2.589 | 2.140 | 715 |
+| valid | 762 → 725 | 470 | 615 | 205 |
+| test | 613 → 586 | 737 | 676 | 160 |
+
+Not: Delik / yırtık sınıfındaki kutuların çoğu çok küçük iğne izleridir (train'de yerel kutuların büyük kısmı görüntü alanının %0,1'inden küçük). Bu, sınıfın tutarlı öğrenilmesini zorlaştırabilir; iğne izleri için ayrı karar henüz verilmedi.
+
+Test bölümü yalnızca nihai karşılaştırma için kullanılır; ayar ve veri kararları doğrulama (valid) bölümüne göre verilir. v4 ile ölçülen eski sonuçlar, v5 doğrulama/test bölümleriyle doğrudan karşılaştırılamaz; eski model v5 üzerinde yeniden ölçülmelidir.
+
 ## Kusur modelini yerel olarak eğitme
 
 Veri seti hazırlandıktan sonra proje klasöründe:

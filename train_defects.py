@@ -1,23 +1,33 @@
+"""YOLO26n kusur modelini temizlenmiş fabricguard_v5 veri setiyle eğitir.
+
+Kontrollü karşılaştırma için önceki v4 eğitimiyle aynı ayarlar ve aynı başlangıç
+ağırlığı (önceki 3 sınıflı model) kullanılır; yalnızca veri değişir.
+
+Bu betik test kümesini kullanmaz ve uygulamanın modelini değiştirmez. Yeni
+model önce doğrulama bölümünde ölçülür:
+
+    python evaluate_defects.py --weights models/runs/detect/fabricguard_v5_finetune_yolo26n/weights/best.pt --data datasets/fabricguard_v5/data.yaml --split valid --label v5_finetune
+
+Uygulamaya geçirme ve test kümesindeki nihai ölçüm ayrı ve bilinçli adımlardır.
+"""
+
 from pathlib import Path
-from shutil import copy2
 
 import torch
 from ultralytics import YOLO
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
-DATASET_DIR = PROJECT_DIR / "datasets" / "fabricguard_v4"
+DATASET_DIR = PROJECT_DIR / "datasets" / "fabricguard_v5"
 DATA_YAML = DATASET_DIR / "data.yaml"
-APP_MODEL = PROJECT_DIR / "models" / "defect_detector_yolo26n.pt"
-STARTING_WEIGHTS = APP_MODEL
-BACKUP_MODEL = (
+STARTING_WEIGHTS = (
     PROJECT_DIR
     / "models"
     / "archive"
     / "defect_detector_yolo26n_before_hole_tear_merge.pt"
 )
 RUNS_DIR = PROJECT_DIR / "models" / "runs" / "detect"
-RUN_NAME = "fabricguard_v4_finetune_yolo26n"
+RUN_NAME = "fabricguard_v5_finetune_yolo26n"
 
 EPOCHS = 50
 PATIENCE = 15
@@ -27,11 +37,16 @@ DEVICE = 0 if torch.cuda.is_available() else "cpu"
 
 if not DATA_YAML.is_file():
     raise FileNotFoundError(
-        "Hazırlanmış kusur veri seti bulunamadı. Önce proje klasöründe "
-        "'python prepare_defect_dataset.py' komutunu çalıştırın."
+        "Temizlenmiş kusur veri seti bulunamadı. Önce proje klasöründe "
+        "'python build_dataset_v5.py' komutunu çalıştırın."
     )
 if not STARTING_WEIGHTS.is_file():
-    raise FileNotFoundError(f"Başlangıç YOLO26n ağırlığı bulunamadı: {STARTING_WEIGHTS}")
+    raise FileNotFoundError(f"Başlangıç ağırlığı bulunamadı: {STARTING_WEIGHTS}")
+if (RUNS_DIR / RUN_NAME).exists():
+    raise FileExistsError(
+        f"Bu ada sahip bir eğitim klasörü zaten var: {RUNS_DIR / RUN_NAME}. "
+        "Üzerine yazmamak için RUN_NAME değerini değiştirin."
+    )
 
 RUNS_DIR.mkdir(parents=True, exist_ok=True)
 model = YOLO(str(STARTING_WEIGHTS))
@@ -49,32 +64,10 @@ model.train(
     close_mosaic=10,
 )
 
-run_dir = Path(model.trainer.save_dir)
-best_weights = run_dir / "weights" / "best.pt"
+best_weights = Path(model.trainer.save_dir) / "weights" / "best.pt"
 if not best_weights.is_file():
     raise FileNotFoundError(f"Eğitim tamamlandı ancak best.pt bulunamadı: {best_weights}")
 
-best_model = YOLO(str(best_weights))
-test_metrics = best_model.val(
-    data=str(DATA_YAML),
-    split="test",
-    imgsz=IMAGE_SIZE,
-    batch=BATCH_SIZE,
-    device=DEVICE,
-    workers=0,
-    project=str(RUNS_DIR),
-    name=f"{RUN_NAME}_test",
-)
-
-if APP_MODEL.is_file() and not BACKUP_MODEL.exists():
-    BACKUP_MODEL.parent.mkdir(parents=True, exist_ok=True)
-    copy2(APP_MODEL, BACKUP_MODEL)
-
-copy2(best_weights, APP_MODEL)
-print(f"Eğitim sonuçları: {run_dir}")
-print(f"Test sonuçları: {RUNS_DIR / f'{RUN_NAME}_test'}")
-print(f"Test mAP50: %{test_metrics.box.map50 * 100:.1f}")
-print(f"Test mAP50-95: %{test_metrics.box.map * 100:.1f}")
-print(f"Uygulamanın yeni modeli: {APP_MODEL}")
-if BACKUP_MODEL.is_file():
-    print(f"Önceki model yedeği: {BACKUP_MODEL}")
+print(f"Eğitim sonuçları: {model.trainer.save_dir}")
+print(f"En iyi ağırlık: {best_weights}")
+print("Uygulamanın modeli değiştirilmedi; test kümesi kullanılmadı.")
