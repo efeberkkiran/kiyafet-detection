@@ -1,0 +1,64 @@
+zaman,etiket,agirlik,veri,bolum,esik,leke_esigi,parca,imgsz,sinif,yakalama,yanlis_alarm,tutarlilik,kusurlu_gorsel,kusursuz_gorsel
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.1,1,960,Delik / yırtık,0.8006,0.0247,0.9440,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.1,1,960,Leke,0.7859,0.0365,0.9351,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.1,1,960,Herhangi kusur,0.8144,0.0424,0.9092,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.15,1,960,Delik / yırtık,0.8006,0.0247,0.9440,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.15,1,960,Leke,0.7153,0.0207,0.9481,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.15,1,960,Herhangi kusur,0.7751,0.0242,0.9148,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.2,1,960,Delik / yırtık,0.8006,0.0247,0.9440,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.2,1,960,Leke,0.6350,0.0170,0.9457,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.2,1,960,Herhangi kusur,0.7317,0.0242,0.9059,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.25,1,960,Delik / yırtık,0.8006,0.0247,0.9440,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.25,1,960,Leke,0.5815,0.0158,0.9465,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.25,1,960,Herhangi kusur,0.7046,0.0242,0.9035,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.1,1,960,Delik / yırtık,0.7449,0.0146,0.9448,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.1,1,960,Leke,0.7859,0.0365,0.9351,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.1,1,960,Herhangi kusur,0.7913,0.0404,0.9051,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.15,1,960,Delik / yırtık,0.7449,0.0146,0.9448,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.15,1,960,Leke,0.7153,0.0207,0.9481,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.15,1,960,Herhangi kusur,0.7520,0.0222,0.9108,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.2,1,960,Delik / yırtık,0.7449,0.0146,0.9448,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.2,1,960,Leke,0.6350,0.0170,0.9457,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.2,1,960,Herhangi kusur,0.7060,0.0222,0.9043,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,1,960,Delik / yırtık,0.7449,0.0146,0.9448,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,1,960,Leke,0.5815,0.0158,0.9465,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,1,960,Herhangi kusur,0.6775,0.0222,0.9035,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.1,1,960,Delik / yırtık,0.6950,0.0101,0.9440,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.1,1,960,Leke,0.7859,0.0365,0.9351,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.1,1,960,Herhangi kusur,0.7737,0.0384,0.8978,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.15,1,960,Delik / yırtık,0.6950,0.0101,0.9440,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.15,1,960,Leke,0.7153,0.0207,0.9481,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.15,1,960,Herhangi kusur,0.7331,0.0202,0.9051,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.2,1,960,Delik / yırtık,0.6950,0.0101,0.9440,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.2,1,960,Leke,0.6350,0.0170,0.9457,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.2,1,960,Herhangi kusur,0.6870,0.0202,0.9002,738,495
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.25,1,960,Delik / yırtık,0.6950,0.0101,0.9440,341,892
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.25,1,960,Leke,0.5815,0.0158,0.9465,411,822
+2026-12-06T17:13:56,v8_last,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.3,0.25,1,960,Herhangi kusur,0.6572,0.0202,0.9002,738,495
+2026-12-06T17:16:29,mevcut_model,models/defect_detector_yolo26n.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,1,640,Delik / yırtık,0.6891,0.0247,0.9416,341,892
+2026-12-06T17:16:29,mevcut_model,models/defect_detector_yolo26n.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,1,640,Leke,0.5109,0.0304,0.9294,411,822
+2026-12-06T17:16:29,mevcut_model,models/defect_detector_yolo26n.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,1,640,Herhangi kusur,0.6287,0.0404,0.8921,738,495
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.15,2,960,Delik / yırtık,0.8680,0.0953,nan,341,892
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.15,2,960,Leke,0.7981,0.0815,nan,411,822
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.15,2,960,Herhangi kusur,0.8645,0.1293,nan,738,495
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.2,2,960,Delik / yırtık,0.8680,0.0953,nan,341,892
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.2,2,960,Leke,0.7518,0.0669,nan,411,822
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.2,2,960,Herhangi kusur,0.8401,0.1172,nan,738,495
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.25,2,960,Delik / yırtık,0.8680,0.0953,nan,341,892
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.25,2,960,Leke,0.7032,0.0511,nan,411,822
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.2,0.25,2,960,Herhangi kusur,0.8171,0.1030,nan,738,495
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.15,2,960,Delik / yırtık,0.8182,0.0661,nan,341,892
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.15,2,960,Leke,0.7981,0.0815,nan,411,822
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.15,2,960,Herhangi kusur,0.8428,0.1051,nan,738,495
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.2,2,960,Delik / yırtık,0.8182,0.0661,nan,341,892
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.2,2,960,Leke,0.7518,0.0669,nan,411,822
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.2,2,960,Herhangi kusur,0.8171,0.0929,nan,738,495
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,2,960,Delik / yırtık,0.8182,0.0661,nan,341,892
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,2,960,Leke,0.7032,0.0511,nan,411,822
+2026-12-06T17:18:23,v8_last_grid2,models/runs/detect/fabricguard_v8_yolo26n_960/weights/last.pt,datasets/fabricguard_v8/data.yaml,valid,0.25,0.25,2,960,Herhangi kusur,0.7940,0.0788,nan,738,495
+2026-12-06T17:21:52,v8_final,models/defect_detector_yolo26n.pt,datasets/fabricguard_v8/data.yaml,test,0.2,0.15,1,960,Delik / yırtık,0.8738,0.0626,0.9340,317,623
+2026-12-06T17:21:52,v8_final,models/defect_detector_yolo26n.pt,datasets/fabricguard_v8/data.yaml,test,0.2,0.15,1,960,Leke,0.6849,0.0278,0.9362,365,575
+2026-12-06T17:21:52,v8_final,models/defect_detector_yolo26n.pt,datasets/fabricguard_v8/data.yaml,test,0.2,0.15,1,960,Herhangi kusur,0.8148,0.0399,0.9074,664,276
+2026-12-06T17:23:26,onceki_model,models/archive/defect_detector_yolo26n_before_v8.pt,datasets/fabricguard_v8/data.yaml,test,0.25,0.25,1,640,Delik / yırtık,0.7319,0.0562,0.9511,317,623
+2026-12-06T17:23:26,onceki_model,models/archive/defect_detector_yolo26n_before_v8.pt,datasets/fabricguard_v8/data.yaml,test,0.25,0.25,1,640,Leke,0.3836,0.0609,0.9053,365,575
+2026-12-06T17:23:26,onceki_model,models/archive/defect_detector_yolo26n_before_v8.pt,datasets/fabricguard_v8/data.yaml,test,0.25,0.25,1,640,Herhangi kusur,0.6265,0.0507,0.8755,664,276

@@ -2,7 +2,7 @@
 torch==2.9.1
 torchvision==0.24.1
 ultralytics>=8.4,<9
-streamlit>=1.40
+streamlit>=1.57
 numpy
 pillow
 opencv-python-headless

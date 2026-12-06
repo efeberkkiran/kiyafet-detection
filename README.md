@@ -1,87 +1,111 @@
 # FabricGuard AI
 
-FabricGuard AI, kumaş türünü sınıflandırır; fotoğraftaki baskın rengi bulur ve kumaş kusurlarını işaretler.
+FabricGuard AI, bir kumaş veya kıyafet fotoğrafında **delik / yırtık** ve **leke** gibi kusurları işaretler, kumaş türünü tahmin eder ve baskın rengi bulur.
+
+## Kullanım senaryosu
+
+İkinci el kıyafet satışında alıcı ile satıcı arasındaki anlaşmazlıkların önemli bir kısmı ilanda belirtilmeyen kusurlardan doğar. FabricGuard AI, satıcının ilan öncesinde gözden kaçırdığı delik, yırtık ve lekeleri **hatırlatan bir yardımcıdır**: kusurları fotoğrafta işaretler, kumaş türü ve renk gibi ilan bilgilerini önerir ve indirilebilir bir durum raporu üretir. Kesin karar vermez; işaretlenen yerlerin gözle kontrol edilmesi gerekir.
+
+## Uygulamanın özellikleri
+
+- Dosya yükleme veya kamerayla çekim; birden çok fotoğrafı birlikte inceleme ve özet tablo (CSV).
+- Kusur sonucu, kusur türü başına sayı ve yaklaşık kapladığı alan, kusur tablosu (tür, model skoru, konum).
+- Kumaş türü tahmini (ilk 3 olasılık) ve baskın renk.
+- İşaretli fotoğrafı ve metin raporunu indirme.
+- Her kusur türü için ayrı güven eşiği; varsayılanlar doğrulama verisinde ölçülerek seçildi.
+- Telefon fotoğraflarının yönü (EXIF) düzeltilir.
+- Sol menüde "Model başarısı" ve "Sınırlamalar" açıklamaları.
+
+## Kusur modelinin başarısı
+
+Ölçüm, `fabricguard_v8` **test** bölümünde yapıldı (940 fotoğraf). Test bölümü yalnızca bu son ölçümde kullanıldı; eşik ve model seçimi doğrulama bölümüne göre yapıldı.
+
+**Kullanıcının gözünden** (`evaluate_consistency.py`, varsayılan eşikler: delik / yırtık 0,20, leke 0,15):
+
+| | Delik / yırtık | Leke | Herhangi kusur | Önceki model (herhangi kusur) |
+|---|---|---|---|---|
+| Kusurlu fotoğrafta uyarı verme | %87,4 | %68,5 | **%81,5** | %62,7 |
+| Kusursuz fotoğrafta yanlış alarm | %6,3 | %2,8 | %4,0 | %5,1 |
+| Fotoğraf çevrilince, aydınlatılınca veya küçültülünce kararın aynı kalması | %93,4 | %93,6 | %90,7 | %87,6 |
+
+**Kutu doğruluğu** (`evaluate_defects.py`, mAP50):
+
+| Model | Genel | Delik / yırtık | Leke |
+|---|---|---|---|
+| Önceki model (v4 verisi, 640 piksel) | %28,9 | %48,4 | %9,4 |
+| **Yeni model (v8 verisi, 960 piksel)** | **%36,8** | **%56,5** | **%17,2** |
+
+mAP50, kutunun doğru yerde ve doğru boyutta çizilip çizilmediğini ölçer; "fotoğrafta kusur var mı" sorusundan daha katıdır. Leke kutularının yeri hâlâ az isabetlidir; uygulama işaretlenen lekelerin gözle doğrulanmasını ister.
+
+Eski raporlardaki daha yüksek değerler (ör. yırtık için test mAP50 %94,5) bu tabloyla karşılaştırılamaz: o ölçümlerde aynı fotoğrafın parçaları hem eğitimde hem testte bulunuyordu (aşağıya bakın).
+
+Bütün ölçümler `models/evaluations.csv` ve `models/consistency.csv` dosyalarında, ağırlık dosyasının özetiyle birlikte kayıtlıdır.
 
 ## Modeller
 
-- `models/fabric_classifier.pth`: Kumaş türü sınıflandırıcısı (CNN/ResNet18).
-- `models/defect_detector_yolo26n.pt`: Uygulamanın kullandığı YOLO26n kusur modeli.
-- `models/pretrained/yolo26n.pt`: Kusur modelini eğitirken kullanılan başlangıç ağırlıkları.
-- `models/archive/`: Yeniden eğitimden önce saklanan eski model yedekleri.
-- `models/runs/detect/`: Eğitim kayıtları, grafikler ve `best.pt` ağırlıkları.
+- `models/defect_detector_yolo26n.pt`: Uygulamanın kullandığı kusur modeli (YOLO26n, `fabricguard_v8`, 960 piksel, 40 tur).
+- `models/fabric_classifier.pth`: Kumaş türü sınıflandırıcısı (ResNet18). Önceki çalışmada test doğruluğu `%69,5` ölçülmüştü.
+- `models/archive/`: Değiştirilen eski modellerin yedekleri (`defect_detector_yolo26n_before_v8.pt` bir önceki uygulama modelidir).
+- `models/runs/detect/`: Eğitim ve ölçüm kayıtları, grafikler.
 
-## Kusur sınıfları
+## Veri setleri ve veri denetimi
 
-Uygulamanın hedef sınıfları:
+Bütün veri sürümleri özgün kaynaklar değiştirilmeden yeni klasörlere kurulur. Her sürümde çıkarılan görseller nedeniyle birlikte `excluded_images.csv` dosyasına yazılır.
 
-1. Delik / yırtık (iğne izi de bu sınıfa birleştirilir)
-2. Leke
+| Sürüm | Betik | Ne değişti |
+|---|---|---|
+| v4 | `prepare_defect_dataset.py` | Yerel veri + WNW yırtıkları + FabricSpotDefect lekeleri, 2 sınıf |
+| v5 | `build_dataset_v5.py` | Kaymış etiketler, etiketsiz eksik iplik ve bölümler arası tekrarlar çıkarıldı |
+| v6 | `build_dataset_v6.py` | İğne izi içeren görseller çıkarıldı (iğne izleri proje kapsamı dışında) |
+| v7 | `build_dataset_v7.py` | Roboflow "fabric defects model" verisi eklendi, gruplu bölme |
+| **v8** | `build_dataset_v8.py` | Gerçek kıyafet fotoğraflarından oluşan Defect-Clothes verisi eklendi |
 
-Eksik iplik sınıfı bu sürümden çıkarılmıştır. Yalnızca eksik iplik etiketi bulunan eski veri fotoğrafları, yanlışlıkla kusursuz örnek sayılmamaları için yeni eğitim kopyasına alınmaz. Orijinal veri seti olduğu gibi korunur.
+### Denetimde bulunan sorunlar
 
-Yırtık örnekleri, Roboflow Universe'teki [WNW veri setinin 1. sürümünden](https://universe.roboflow.com/michaels-workspace-nulps/wnw-mu8jd/dataset/1) alınır. Veri seti `CC BY 4.0` lisansını belirtir.
+1. **FabricSpotDefect boyut uyuşmazlığı (228 görsel):** Dosyadaki piksel boyutu COCO etiketindeki boyutla uyuşmuyordu (ör. 4032×3024 ile 3024×4032); leke kutuları yanlış yerde duruyordu. Görseller çıkarıldı.
+2. **Etiketsiz eksik iplik (69 görsel):** Eksik iplik sınıfı kaldırıldığında bu bölgeler modele kusursuz alan gibi gösteriliyordu. Görseller çıkarıldı.
+3. **İğne izleri (526 görsel):** Delik / yırtık kutularının yaklaşık üçte ikisi çok küçük iğne izleriydi. Kapsam dışı bırakıldı; yalnızca etiketi silmek onları kusursuz alan gibi göstereceği için görseller tümüyle çıkarıldı.
+4. **Yırtık verisinin çeşitsizliği ve sızıntı:** WNW'deki yaklaşık 750 yırtık görseli yalnızca 35 fotoğrafın parçalarıydı (hep aynı koyu kumaş, arkasında beyaz zemin). Model gerçek yırtığı değil bu görünümü ezberliyordu; doğrulama ve testteki parçaların kaynak fotoğrafları da eğitimde bulunuyordu. Bu yüzden eski yırtık sonuçları gerçekte olduğundan yüksek görünüyordu.
+5. **Art arda çekilmiş kareler:** Roboflow "fabric defects model" verisinde aynı çekimin art arda kareleri eğitim, doğrulama ve teste dağıtılmıştı.
 
-## Kusur veri setini hazırlama
+### Gruplu bölme (v7 ve v8)
 
-İndirilen `WNW.v1i.yolov11.zip` dosyasını `İndirilenler` klasöründe tutun. Proje klasöründeki VS Code terminalinde:
+Aynı kaynak fotoğraftan kesilen parçalar, Roboflow kopyaları ve birbirine çok benzeyen görseller (48×48 gri tonda korelasyon ≥ 0,97) **tek grup** sayılır ve her grup tek bölümde tutulur. Grup listesi `datasets/fabricguard_v8/groups.csv` dosyasındadır. Böylece model eğitimde gördüğü bir fotoğrafın kopyasıyla ölçülmez.
 
-ZIP içindeki `yolov11` ifadesi veri setinin dışa aktarma biçimini anlatır; model sürümünü belirlemez. Bu projede başlangıç ağırlığı YOLO26n’dir (`models/pretrained/yolo26n.pt`) ve uygulama eğitilmiş kopyayı kullanır.
+### Eklenen veri setleri (CC BY 4.0)
 
-    python prepare_defect_dataset.py
+- [WNW](https://universe.roboflow.com/michaels-workspace-nulps/wnw-mu8jd/dataset/1): yırtık örnekleri.
+- [FabricSpotDefect](https://doi.org/10.17632/6574nhzm8x.1): leke örnekleri (yalnızca orijinal görseller).
+- [fabric defects model v5](https://universe.roboflow.com/fabricdefects-okk0f/fabric-defects-model): kumaşta delik ve leke. "hole" → delik / yırtık, "stain" → leke; "defect free" kutusu atılır; anlamı belirsiz "vertical" sınıfını taşıyan 118 görsel çıkarılır.
+- [Defect-Clothes v3](https://universe.roboflow.com/hawadz/defect-clothes-ukrks): gerçek kıyafet fotoğrafları. "hole" ve "cut" → delik / yırtık, "stain" → leke; kıyafetin tamamını çeviren "clothes" kutusu atılır.
 
-Betik, özgün veri setlerini değiştirmeden `datasets/fabricguard_v4/` altında yeni bir kopya oluşturur. Eski çokgen etiketlerini YOLO kutularına çevirir; iğne izi, delik ve yırtığı **Delik / yırtık** sınıfında; lekeleri **Leke** sınıfında toplar.
+Not: Roboflow'daki "torn" veri seti incelendi ancak kumaş değil yırtık duvar kâğıdı fotoğraflarından oluştuğu için kullanılmadı.
 
-Leke örneklerini artırmak için [FabricSpotDefect veri setinin](https://doi.org/10.17632/6574nhzm8x.1) yalnızca orijinal train/valid/test görüntüleri ve `spot` kutuları eklenir. Böylece artırılmış kopyalar eğitim ve test kümelerine karışmaz. Kaynakta 1.014 orijinal fotoğraf ve 3.288 leke etiketi vardır; indirme yaklaşık 700 MB sürer ve internet bağlantısı gerektirir. Kullanılan veri, CC BY 4.0 lisanslıdır; atıf bilgisi hazırlanan veri klasöründeki `source_metadata/FabricSpotDefect/ATTRIBUTION.txt` dosyasına yazılır.
+`fabricguard_v8` dağılımı:
 
-Başlangıç veri kümesinde 619 eğitim leke kutusu vardı; FabricSpotDefect'ten 2.180 eklenerek `fabricguard_v4` içinde toplam 2.799 eğitim leke kutusu oldu.
-
-Hazırlanan `fabricguard_v4` dağılımı: train 2.908 görüntü (2.860 delik/yırtık, 2.799 leke kutusu), valid 762 görüntü (483, 725), test 613 görüntü (758, 686). Kutular görüntülerdeki nesne örneklerini sayar; bir fotoğrafta birden fazla kusur olabilir.
-
-## Temizlenmiş veri seti (fabricguard_v5)
-
-`fabricguard_v4` denetiminde üç veri sorunu bulundu. `v4` ve özgün kaynaklar değiştirilmeden, bu sorunlu görselleri dışarıda bırakan yeni bir kopya oluşturulur:
-
-    python build_dataset_v5.py
-
-1. **FabricSpotDefect boyut uyuşmazlığı (228 görsel, 762 leke kutusu):** Dosyadaki piksel boyutu (ör. 4032×3024) COCO etiketindeki boyutla (3024×4032) uyuşmuyor. Kutular COCO boyutuna göre ölçeklendiği için bu görsellerde leke kutuları büyük olasılıkla yanlış yerde duruyordu. Doğru dönüş yönü görselden görsele değiştiği için kutular otomatik döndürülmedi; görseller dışarıda bırakıldı.
-2. **Etiketsiz eksik iplik (69 görsel):** Özgün veride eksik iplik etiketi de taşıyan görsellerde bu bölgeler v4'te etiketsiz kalmıştı ve modele kusursuz alan gibi gösteriliyordu.
-3. **Bölümler arası tekrar (53 görsel):** Aynı orijinal fotoğrafın Roboflow kopyaları farklı bölümlerdeydi (ör. hem train hem test). Fotoğraf test > valid > train önceliğiyle yalnızca bir bölümde tutuldu.
-
-Çıkarılan her görsel nedeniyle birlikte `datasets/fabricguard_v5/excluded_images.csv` dosyasında listelenir.
-
-| Bölüm | Görsel (v4 → v5) | Delik / yırtık kutusu | Leke kutusu | Kusursuz görsel |
+| Bölüm | Görsel | Delik / yırtık kutusu | Leke kutusu | Kusursuz görsel |
 |---|---|---|---|---|
-| train | 2.908 → 2.622 | 2.589 | 2.140 | 715 |
-| valid | 762 → 725 | 470 | 615 | 205 |
-| test | 613 → 586 | 737 | 676 | 160 |
+| train | 4.143 | 2.493 | 4.157 | 1.686 |
+| valid | 1.233 | 697 | 1.226 | 495 |
+| test | 940 | 539 | 1.081 | 276 |
 
-Not: Delik / yırtık sınıfındaki kutuların çoğu çok küçük iğne izleridir (train'de yerel kutuların büyük kısmı görüntü alanının %0,1'inden küçük). Bu, sınıfın tutarlı öğrenilmesini zorlaştırabilir; iğne izleri için ayrı karar henüz verilmedi.
+Veri klasörleri büyük olduğu için GitHub'a gönderilmez (`.gitignore`). Kaynak zipler `datasets/sources/` altına açılır.
 
-Test bölümü yalnızca nihai karşılaştırma için kullanılır; ayar ve veri kararları doğrulama (valid) bölümüne göre verilir. v4 ile ölçülen eski sonuçlar, v5 doğrulama/test bölümleriyle doğrudan karşılaştırılamaz; eski model v5 üzerinde yeniden ölçülmelidir.
+## Eğitim ve ölçüm
 
-## Kusur modelini yerel olarak eğitme
-
-Veri seti hazırlandıktan sonra proje klasöründe:
-
+    python build_dataset_v8.py
     python train_defects.py
 
-Eğitim, önceki 3 sınıflı YOLO26n modelinden devralınan ağırlıklarla en fazla 50 tur sürer ve 15 tur boyunca gelişme olmazsa erken durur. Model ayrı test bölümünde ölçülür. Grafikler ve `best.pt`, `models/runs/detect/fabricguard_v4_finetune_yolo26n/` altına; uygulamanın kullandığı ağırlık `models/defect_detector_yolo26n.pt` dosyasına kaydedilir. Eski 3 sınıflı model `models/archive/defect_detector_yolo26n_before_hole_tear_merge.pt` altında saklanır.
+`train_defects.py` test bölümünü kullanmaz ve uygulamanın modelini değiştirmez. Ayarlar: 960 piksel, 40 tur, batch 8, görüntüler diskte önbelleğe alınır (yaklaşık 10–15 GB). RTX 3060 Laptop GPU'da yaklaşık 2,2 saat sürdü.
 
-### Önceki 3 sınıflı modelin sonucu
+Doğrulama bölümünde ölçmek için:
 
-- Eğitim 80 tur tamamlandı; en iyi doğrulama sonucu 68. turda alındı.
-- Doğrulama: mAP50 `%67,6`, mAP50-95 `%40,7`.
-- Ayrı test kümesi: 461 görüntü ve 904 etiketli kusur. Genel mAP50 `%59,9`, mAP50-95 `%33,2`, precision `%62,6`, recall `%59,1`.
-- Test mAP50 sınıf bazında: Delik `%35,0`, Leke `%50,3`, Yırtık `%94,5`.
-- Bu değerler delik, leke ve yırtığı ayrı sınıflandıran önceki modele aittir. Birleştirilmiş sınıflı modelin test sonuçları eğitim tamamlanınca eklenecek.
+    python evaluate_defects.py --weights <ağırlık> --data datasets/fabricguard_v8/data.yaml --split valid --label <ad> --imgsz 960
+    python evaluate_consistency.py --weights <ağırlık> --data datasets/fabricguard_v8/data.yaml --split valid --label <ad> --imgsz 960 --conf 0.2 --stain-conf 0.1 0.15 0.2
 
-mAP değerleri kusur kutularının bulunmasını ve konum doğruluğunu ölçer; sınıflandırma doğruluğuyla aynı şey değildir. Bu testte yırtıklar güçlü, lekeler orta, delikler ise zayıf yakalanıyor. Özellikle delik örneklerinin etiketlerini ve çeşitliliğini iyileştirmek sonraki en yararlı adımdır.
+Ayar kararları her zaman `--split valid` ile verilir; `--split test` yalnızca nihai ölçüm içindir.
 
-## Kumaş türü modelini eğitme
-
-    python train_classifier.py
-
-Bu modelin önceki çalışmasında test doğruluğu `%69,5` ölçülmüştü; kusur tespit modelinden ayrı çalışır.
+Denenip uygulamaya alınmayan yöntem: **parçalı tarama** (`fabricguard_inference.py`, fotoğrafı parçalara bölüp ayrı tarama). Doğrulamada kusurlu fotoğraflarda uyarı oranını %77,5'ten %86,4'e çıkardı ama yanlış alarmı %2,4'ten %12,9'a yükseltti; eşiği düşürmekten daha kötü bir denge verdiği için kullanılmadı.
 
 ## Uygulamayı çalıştırma
 
@@ -89,4 +113,4 @@ Proje klasöründe:
 
     python -m streamlit run app.py
 
-Model ağırlığı değiştirildikten sonra uygulamayı yeniden yükleyin veya Streamlit'i yeniden başlatın.
+veya VS Code'daki Run düğmesi / `python app.py` (dosya kendini Streamlit ile yeniden başlatır). Uygulama internet bağlantısı olmadan da çalışır.

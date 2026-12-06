@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import json
 from datetime import datetime
 from pathlib import Path
 
@@ -57,7 +58,13 @@ def main() -> None:
 
     box = metrics.box
     stats = metrics.nt_per_class if hasattr(metrics, "nt_per_class") else None
-    image_count = int(metrics.seen) if hasattr(metrics, "seen") else ""
+    # Ölçülen bölümdeki görsel sayısı (metrics nesnesi bunu vermiyor).
+    config = dict(
+        line.split(":", 1) for line in args.data.read_text(encoding="utf-8").splitlines()
+        if ":" in line and not line.startswith(" ")
+    )
+    image_dir = Path(json.loads(config["path"].strip())) / config["val" if split == "val" else "test"].strip()
+    image_count = sum(1 for f in image_dir.iterdir() if f.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp", ".webp"})
     rows = [{
         "sinif": "tumu",
         "precision": box.mp, "recall": box.mr, "mAP50": box.map50, "mAP50_95": box.map,
