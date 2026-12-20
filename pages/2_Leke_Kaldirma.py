@@ -77,16 +77,24 @@ def rgb(bgr):
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
 
+TYPE_COLORS = {"kahve": "orange", "kan": "red", "mürekkep": "blue", "sos (kimchi)": "orange",
+               "kahve veya sos": "orange"}
+STEPS = ("Bul (YOLO)", "Maskele", "Kaldır", "Kontrol (YOLO)", "Türü tahmin et")
+
+
+def crop(bgr, box, pad=0.35):
+    h, w = bgr.shape[:2]
+    x0, y0, x1, y1 = box
+    px, py = (x1 - x0) * pad, (y1 - y0) * pad
+    x0, y0 = int(max(0, x0 - px)), int(max(0, y0 - py))
+    x1, y1 = int(min(w, x1 + px)), int(min(h, y1 + py))
+    return bgr[y0:y1, x0:x1]
+
+
 st.title("🧽 Leke Kaldırma")
-st.caption(
-    "YOLO lekeyi bulur, piksel tabanlı görüntü işleme fotoğraftan kaldırır, YOLO onarılmış "
-    "fotoğrafa tekrar bakarak sonucu kontrol eder."
-)
-st.warning(
-    "Bu sayfa yalnızca fotoğrafı değiştirir; kıyafetin onarılınca nasıl görüneceğine dair bir "
-    "önizlemedir. Onarılmış fotoğrafı ilanda gerçek fotoğraf gibi kullanmayın.",
-    icon=":material/warning:",
-)
+st.markdown("YOLO lekeyi bulur, **piksel tabanlı görüntü işleme** lekeyi maskeler ve fotoğraftan kaldırır, "
+            "YOLO sonucu yeniden kontrol eder ve lekenin rengine bakılarak türü tahmin edilir.")
+st.markdown("  →  ".join(f":blue-badge[{i}. {adim}]" for i, adim in enumerate(STEPS, 1)))
 
 if not MODEL_PATH.exists():
     st.error(f"YOLO modeli bulunamadı: {MODEL_PATH}")
@@ -127,14 +135,17 @@ with st.sidebar:
             "tanınır; başka bir leke de bunlardan birine benzetilir."
         )
 
-source = st.segmented_control("Fotoğraf kaynağı", ("Dosya yükle", "Kamera"), default="Dosya yükle", required=True)
-if source == "Kamera":
-    upload = st.camera_input("Lekeli kumaşın fotoğrafını çekin")
-else:
-    upload = st.file_uploader("Lekeli bir kumaş fotoğrafı seçin", type=["jpg", "jpeg", "png"])
+with st.container(border=True):
+    source = st.segmented_control("Fotoğraf kaynağı", ("Dosya yükle", "Kamera"), default="Dosya yükle",
+                                  required=True)
+    if source == "Kamera":
+        upload = st.camera_input("Lekeli kumaşın fotoğrafını çekin")
+    else:
+        upload = st.file_uploader("Lekeli bir kumaş fotoğrafı seçin", type=["jpg", "jpeg", "png"])
 
 if upload is None:
-    st.info("Başlamak için lekeli bir kumaş fotoğrafı yükleyin.", icon=":material/photo_library:")
+    st.info("Başlamak için lekeli bir kumaş fotoğrafı yükleyin. Düz, iyi ışık almış ve lekeye yakın "
+            "çekilmiş fotoğraflarda sonuç daha iyidir.", icon=":material/photo_library:")
     st.stop()
 
 image = ImageOps.exif_transpose(Image.open(upload)).convert("RGB")
@@ -145,12 +156,14 @@ with st.spinner("YOLO lekeleri arıyor..."):
     boxes, scores = find_stains(model, bgr, threshold)
 
 if show_clahe:
-    left, right = st.columns(2)
-    left.image(rgb(bgr), caption="Orijinal", width="stretch")
-    right.image(rgb(clahe(bgr)), caption="CLAHE ile kontrastı artırılmış (yalnızca görüntü)", width="stretch")
+    with st.container(border=True):
+        st.markdown("**Kontrast görünümü (yalnızca gözle inceleme için)**")
+        left, right = st.columns(2)
+        left.image(rgb(bgr), caption="Orijinal", width="stretch")
+        right.image(rgb(clahe(bgr)), caption="CLAHE ile kontrastı artırılmış", width="stretch")
 
 if not len(boxes):
-    st.success("YOLO bu fotoğrafta leke bulmadı. Soluk bir leke varsa güven eşiğini düşürmeyi deneyin.",
+    st.success("YOLO bu fotoğrafta leke bulmadı. Soluk bir leke varsa soldaki güven eşiğini düşürmeyi deneyin.",
                icon=":material/check_circle:")
     st.image(rgb(bgr), width="stretch")
     st.stop()
@@ -159,49 +172,60 @@ with st.spinner("Leke kaldırılıyor..."):
     repaired, mask, used = kaldir(bgr, boxes, method, np.random.default_rng(0))
 
 if repaired is None:
-    st.error("Bu fotoğrafta doku kopyalama için uygun temiz kumaş bulunamadı. Yöntemi \"Otomatik\" "
+    st.error("Bu fotoğrafta doku kopyalama için uygun temiz kumaş bulunamadı. Soldan yöntemi \"Otomatik\" "
              "ya da \"Telea\" yapıp tekrar deneyin.", icon=":material/error:")
     st.image(rgb(draw_boxes(bgr, boxes, scores)), width="stretch")
     st.stop()
 
 after_boxes, _ = find_stains(model, repaired, threshold)
 still_there = hala_var(boxes, after_boxes)
-
-c1, c2, c3 = st.columns(3)
-c1.image(rgb(draw_boxes(bgr, boxes, scores)), caption=f"1. YOLO {len(boxes)} leke buldu", width="stretch")
-c2.image(rgb(draw_mask(bgr, mask)), caption="2. Piksel işleme: leke maskesi", width="stretch")
-c3.image(rgb(draw_boxes(repaired, after_boxes)),
-         caption="3. Onarım sonrası " + ("(YOLO hâlâ leke görüyor)" if still_there else "(YOLO leke görmüyor)"),
-         width="stretch")
-
-used_name = {"doku": "doku kopyalama", "telea": "OpenCV onarımı (Telea)",
-             "doku+telea": "doku kopyalama, uygun yer bulunamayan parçalarda Telea"}[used]
+used_name = {"doku": "Doku", "telea": "Telea", "doku+telea": "Doku + Telea"}[used]
 area = 100 * float((mask > 0).mean())
-m1, m2, m3 = st.columns(3)
-m1.metric("Bulunan leke", len(boxes))
-m2.metric("Maskelenen alan", f"%{area:.1f}".replace(".", ","))
-m3.metric("YOLO kontrolü", "Leke kaldı" if still_there else "Leke görünmüyor")
-st.caption(f"Kullanılan yöntem: {used_name}.")
-if still_there:
-    st.warning("YOLO onarılmış fotoğrafta aynı yerde hâlâ leke görüyor. Başka bir yöntem deneyin.",
-               icon=":material/warning:")
-else:
-    st.info("YOLO aynı yerde leke görmüyor. Yine de sonucu gözle kontrol edin; soluk iz kalmış olabilir.",
-            icon=":material/visibility:")
 
-st.subheader("Leke türü tahmini (ön deneme)")
-st.caption("Yalnızca 4 tür tanınır: kahve, kan, mürekkep, kimchi sosu. Doğruluk yaklaşık %70; "
-           "sonucu bir ipucu olarak görün.")
-for i, box in enumerate(boxes, 1):
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Bulunan leke", len(boxes), border=True)
+m2.metric("Maskelenen alan", f"%{area:.1f}".replace(".", ","), border=True)
+m3.metric("Kullanılan yöntem", used_name, border=True,
+          help="Doku: aynı kumaştan temiz parça kopyalandı. Telea: kenar renkleriyle dolduruldu.")
+m4.metric("YOLO kontrolü", "Leke kaldı" if still_there else "Leke görünmüyor", border=True)
+
+with st.container(border=True):
+    st.subheader("Önce / sonra")
+    before_col, after_col = st.columns(2)
+    before_col.image(rgb(draw_boxes(bgr, boxes, scores)), caption=f"Önce: YOLO {len(boxes)} leke buldu",
+                     width="stretch")
+    after_col.image(rgb(draw_boxes(repaired, after_boxes)),
+                    caption="Sonra: " + ("YOLO hâlâ leke görüyor" if still_there else "YOLO aynı yerde leke görmüyor"),
+                    width="stretch")
+    if still_there:
+        st.warning("YOLO onarılmış fotoğrafta aynı yerde hâlâ leke görüyor. Soldan başka bir yöntem deneyin.",
+                   icon=":material/warning:")
+    else:
+        st.info("YOLO aynı yerde leke görmüyor. Yine de sonucu gözle kontrol edin; soluk iz kalmış olabilir.",
+                icon=":material/visibility:")
+    with st.expander("Ara adım: piksel tabanlı leke maskesi", icon=":material/layers:"):
+        st.image(rgb(draw_mask(bgr, mask)), caption="Kırmızı alan: LAB renk farkı + Otsu eşikleme + morfoloji "
+                 "ile çıkarılan leke pikselleri", width="stretch")
+    ok, data = cv2.imencode(".jpg", stamp(repaired), [cv2.IMWRITE_JPEG_QUALITY, 92])
+    st.download_button("Onarım önizlemesini indir", data.tobytes(), file_name="onarim_onizlemesi.jpg",
+                       mime="image/jpeg", icon=":material/download:", type="primary")
+    st.caption("Bu bir önizlemedir; kıyafetin onarılınca nasıl görüneceğini gösterir. Onarılmış fotoğrafı "
+               "ilanda gerçek fotoğraf gibi kullanmayın.")
+
+st.subheader("Leke türü tahmini")
+st.caption("Ön deneme: yalnızca kahve, kan, mürekkep ve kimchi sosu tanınır; doğruluk yaklaşık %70. "
+           "Sonucu bir ipucu olarak görün.")
+cols = st.columns(min(3, len(boxes)))
+for i, box in enumerate(boxes):
     tur, pay = tahmin_et(bgr, box)
-    if tur is None:
-        st.write(f"**Leke {i}:** Renk okunamadı (leke çok küçük ya da kumaşla aynı renkte).")
-        continue
-    oranlar = ", ".join(f"{t} %{100 * p:.0f}" for t, p in pay.items())
-    st.write(f"**Leke {i}: {tur}**  ·  benzer örneklerin oyu: {oranlar}")
-    for t in (("kahve", "sos (kimchi)") if tur == "kahve veya sos" else (tur,)):
-        st.caption(f"{t.capitalize()} için öneri: {ONERI[t]}")
-
-ok, data = cv2.imencode(".jpg", stamp(repaired), [cv2.IMWRITE_JPEG_QUALITY, 92])
-st.download_button("Onarım önizlemesini indir", data.tobytes(), file_name="onarim_onizlemesi.jpg",
-                   mime="image/jpeg", icon=":material/download:")
+    with cols[i % len(cols)].container(border=True):
+        st.image(rgb(crop(bgr, box)), width="stretch")
+        if tur is None:
+            st.markdown(f"**Leke {i + 1}** :gray-badge[Renk okunamadı]")
+            st.caption("Leke çok küçük ya da kumaşla aynı renkte.")
+            continue
+        st.markdown(f"**Leke {i + 1}** :{TYPE_COLORS.get(tur, 'gray')}-badge[{tur.capitalize()}]")
+        for t, p in pay.items():
+            st.progress(p, text=f"{t} %{100 * p:.0f}")
+        for t in (("kahve", "sos (kimchi)") if tur == "kahve veya sos" else (tur,)):
+            st.caption(f":material/lightbulb: **{t.capitalize()}:** {ONERI[t]}")
