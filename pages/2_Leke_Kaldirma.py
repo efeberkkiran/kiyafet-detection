@@ -13,7 +13,6 @@ PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR))
 
 from leke_kaldirma import hala_var, kaldir  # noqa: E402
-from leke_turu import ONERI, tahmin_et  # noqa: E402
 
 MODEL_PATH = PROJECT_DIR / "models" / "defect_detector_yolo26n.pt"
 STAIN = 1
@@ -77,23 +76,12 @@ def rgb(bgr):
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
 
-TYPE_COLORS = {"kahve": "orange", "kan": "red", "mürekkep": "blue", "sos (kimchi)": "orange",
-               "kahve veya sos": "orange"}
-STEPS = ("Bul (YOLO)", "Maskele", "Kaldır", "Kontrol (YOLO)", "Türü tahmin et")
-
-
-def crop(bgr, box, pad=0.35):
-    h, w = bgr.shape[:2]
-    x0, y0, x1, y1 = box
-    px, py = (x1 - x0) * pad, (y1 - y0) * pad
-    x0, y0 = int(max(0, x0 - px)), int(max(0, y0 - py))
-    x1, y1 = int(min(w, x1 + px)), int(min(h, y1 + py))
-    return bgr[y0:y1, x0:x1]
+STEPS = ("Bul (YOLO)", "Maskele", "Kaldır", "Kontrol (YOLO)")
 
 
 st.title("🧽 Leke Kaldırma")
 st.markdown("YOLO lekeyi bulur, **piksel tabanlı görüntü işleme** lekeyi maskeler ve fotoğraftan kaldırır, "
-            "YOLO sonucu yeniden kontrol eder ve lekenin rengine bakılarak türü tahmin edilir.")
+            "YOLO sonucu yeniden kontrol eder.")
 st.markdown("  →  ".join(f":blue-badge[{i}. {adim}]" for i, adim in enumerate(STEPS, 1)))
 
 if not MODEL_PATH.exists():
@@ -115,10 +103,7 @@ with st.sidebar:
             "3. **Kaldırma:** *Doku kopyalama* aynı kumaşın lekesiz bir yerinden en uygun parçayı "
             "alır, parlaklığını çevreye eşitler ve kenarlarını yumuşatır. *Telea* maskenin içini "
             "kenardaki renklerle doldurur. *Otomatik* önce dokuyu dener, uygun yer yoksa Telea'yı kullanır.\n"
-            "4. **Kontrol:** YOLO onarılmış fotoğrafta aynı yerde leke arar.\n"
-            "5. **Leke türü:** Maskedeki pikseller ile çevredeki kumaş karşılaştırılır; lekenin ışığı "
-            "hangi renkte emdiği (optik yoğunluk), LAB a/b farkı ve HSV renk tonu çıkarılır. Bu renk "
-            "imzası etiketli örneklerle en yakın komşu yöntemiyle karşılaştırılır."
+            "4. **Kontrol:** YOLO onarılmış fotoğrafta aynı yerde leke arar."
         )
     with st.expander("Başarı ve sınırlar", icon=":material/query_stats:"):
         st.markdown(
@@ -128,11 +113,7 @@ with st.sidebar:
             "- Büyük lekelerde Telea bulanık bir yama bırakabilir.\n"
             "- Desenli kumaşta uygun temiz doku bulmak zordur.\n"
             "- CLAHE görünümü yalnızca gözle incelemek içindir: hazır modele CLAHE'li görüntü vermek "
-            "ya da modeli CLAHE ile yeniden eğitmek leke tespitini ölçülebilir biçimde iyileştirmedi.\n"
-            "- **Leke türü (ön deneme):** 115 fotoğrafta (75 ayrı kaynak fotoğraf) aynı fotoğrafın kopyaları "
-            "dışarıda tutularak ölçüldü: doğruluk **%70** (hep en sık türü söylemek %29). Mürekkep 30/30, "
-            "kan 15/21; kahve ile kimchi sosu renkçe çok benzediği için sık karışıyor. Yalnızca bu 4 tür "
-            "tanınır; başka bir leke de bunlardan birine benzetilir."
+            "ya da modeli CLAHE ile yeniden eğitmek leke tespitini ölçülebilir biçimde iyileştirmedi."
         )
 
 with st.container(border=True):
@@ -211,21 +192,3 @@ with st.container(border=True):
                        mime="image/jpeg", icon=":material/download:", type="primary")
     st.caption("Bu bir önizlemedir; kıyafetin onarılınca nasıl görüneceğini gösterir. Onarılmış fotoğrafı "
                "ilanda gerçek fotoğraf gibi kullanmayın.")
-
-st.subheader("Leke türü tahmini")
-st.caption("Ön deneme: yalnızca kahve, kan, mürekkep ve kimchi sosu tanınır; doğruluk yaklaşık %70. "
-           "Sonucu bir ipucu olarak görün.")
-cols = st.columns(min(3, len(boxes)))
-for i, box in enumerate(boxes):
-    tur, pay = tahmin_et(bgr, box)
-    with cols[i % len(cols)].container(border=True):
-        st.image(rgb(crop(bgr, box)), width="stretch")
-        if tur is None:
-            st.markdown(f"**Leke {i + 1}** :gray-badge[Renk okunamadı]")
-            st.caption("Leke çok küçük ya da kumaşla aynı renkte.")
-            continue
-        st.markdown(f"**Leke {i + 1}** :{TYPE_COLORS.get(tur, 'gray')}-badge[{tur.capitalize()}]")
-        for t, p in pay.items():
-            st.progress(p, text=f"{t} %{100 * p:.0f}")
-        for t in (("kahve", "sos (kimchi)") if tur == "kahve veya sos" else (tur,)):
-            st.caption(f":material/lightbulb: **{t.capitalize()}:** {ONERI[t]}")
