@@ -1,0 +1,186 @@
+"""Leke kaldırma: YOLO lekeyi bulur, piksel tabanlı görüntü işleme kaldırır, YOLO tekrar kontrol eder."""
+
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+import streamlit as st
+from PIL import Image, ImageOps
+from ultralytics import YOLO
+
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_DIR))
+
+from leke_kaldirma import hala_var, kaldir  # noqa: E402
+
+MODEL_PATH = PROJECT_DIR / "models" / "defect_detector_yolo26n.pt"
+STAIN = 1
+IMAGE_SIZE = 960
+MAX_SIDE = 1600
+METHODS = {
+    "Otomatik (önerilen)": "otomatik",
+    "Doku kopyalama": "doku",
+    "OpenCV onarımı (Telea)": "telea",
+}
+
+st.set_page_config(page_title="Leke Kaldırma · FabricGuard AI", page_icon="🧵", layout="wide")
+
+
+@st.cache_resource
+def load_model(path, modified_at):
+    return YOLO(path)
+
+
+def clahe(bgr):
+    lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
+    lab[..., 0] = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[..., 0])
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+
+
+def find_stains(model, bgr, threshold):
+    result = model.predict(bgr, conf=threshold, imgsz=IMAGE_SIZE, classes=[STAIN], verbose=False)[0]
+    return result.boxes.xyxy.cpu().numpy(), result.boxes.conf.cpu().numpy()
+
+
+def draw_boxes(bgr, boxes, scores=None):
+    out = bgr.copy()
+    width = max(2, round(max(out.shape[:2]) / 350))
+    for i, box in enumerate(boxes):
+        x0, y0, x1, y1 = map(int, box)
+        cv2.rectangle(out, (x0, y0), (x1, y1), (0, 170, 255), width)
+        if scores is not None:
+            label = f"Leke %{100 * scores[i]:.0f}"
+            cv2.putText(out, label, (x0, max(18, y0 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 4, cv2.LINE_AA)
+            cv2.putText(out, label, (x0, max(18, y0 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 200, 255), 2, cv2.LINE_AA)
+    return out
+
+
+def draw_mask(bgr, mask):
+    out = bgr.copy()
+    selected = mask > 0
+    out[selected] = (0.4 * out[selected] + 0.6 * np.array([40, 40, 230])).astype(np.uint8)
+    return out
+
+
+def stamp(bgr):
+    out = bgr.copy()
+    text = "Onarim onizlemesi"
+    scale = max(0.6, max(out.shape[:2]) / 1200)
+    cv2.putText(out, text, (12, int(34 * scale)), cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), 4, cv2.LINE_AA)
+    cv2.putText(out, text, (12, int(34 * scale)), cv2.FONT_HERSHEY_SIMPLEX, scale, (40, 40, 40), 2, cv2.LINE_AA)
+    return out
+
+
+def rgb(bgr):
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+
+
+st.title("🧽 Leke Kaldırma")
+st.caption(
+    "YOLO lekeyi bulur, piksel tabanlı görüntü işleme fotoğraftan kaldırır, YOLO onarılmış "
+    "fotoğrafa tekrar bakarak sonucu kontrol eder."
+)
+st.warning(
+    "Bu sayfa yalnızca fotoğrafı değiştirir; kıyafetin onarılınca nasıl görüneceğine dair bir "
+    "önizlemedir. Onarılmış fotoğrafı ilanda gerçek fotoğraf gibi kullanmayın.",
+    icon=":material/warning:",
+)
+
+if not MODEL_PATH.exists():
+    st.error(f"YOLO modeli bulunamadı: {MODEL_PATH}")
+    st.stop()
+model = load_model(str(MODEL_PATH), MODEL_PATH.stat().st_mtime_ns)
+
+with st.sidebar:
+    st.header("Ayarlar")
+    threshold = st.slider("Leke güven eşiği", 0.05, 0.80, 0.15, 0.05,
+                          help="Doğrulama verisinde seçilen varsayılan: 0,15")
+    method = METHODS[st.radio("Kaldırma yöntemi", list(METHODS))]
+    show_clahe = st.toggle("Kontrastı artırılmış görünümü göster (CLAHE)", value=False)
+    with st.expander("Nasıl çalışır?", icon=":material/help:"):
+        st.markdown(
+            "1. **YOLO** lekeyi kutuyla bulur.\n"
+            "2. **Maske:** Kutunun içinde her pikselin kumaş renginden farkı (LAB renk uzayı) "
+            "hesaplanır; Otsu eşikleme ve morfolojik açma/kapama ile lekenin gerçek şekli çıkarılır.\n"
+            "3. **Kaldırma:** *Doku kopyalama* aynı kumaşın lekesiz bir yerinden en uygun parçayı "
+            "alır, parlaklığını çevreye eşitler ve kenarlarını yumuşatır. *Telea* maskenin içini "
+            "kenardaki renklerle doldurur. *Otomatik* önce dokuyu dener, uygun yer yoksa Telea'yı kullanır.\n"
+            "4. **Kontrol:** YOLO onarılmış fotoğrafta aynı yerde leke arar."
+        )
+    with st.expander("Başarı ve sınırlar", icon=":material/query_stats:"):
+        st.markdown(
+            "YOLO'nun leke bulduğu 100 doğrulama fotoğrafında, onarımdan sonra YOLO'nun aynı yerde "
+            "leke görmediği fotoğraf sayısı: doku kopyalama **39**, Telea **59**, otomatik **77**.\n\n"
+            "- YOLO'nun \"leke yok\" demesi onarımın göze doğal göründüğünü kanıtlamaz; soluk iz kalabilir.\n"
+            "- Büyük lekelerde Telea bulanık bir yama bırakabilir.\n"
+            "- Desenli kumaşta uygun temiz doku bulmak zordur.\n"
+            "- CLAHE görünümü yalnızca gözle incelemek içindir: hazır modele CLAHE'li görüntü vermek "
+            "ya da modeli CLAHE ile yeniden eğitmek leke tespitini ölçülebilir biçimde iyileştirmedi."
+        )
+
+source = st.segmented_control("Fotoğraf kaynağı", ("Dosya yükle", "Kamera"), default="Dosya yükle", required=True)
+if source == "Kamera":
+    upload = st.camera_input("Lekeli kumaşın fotoğrafını çekin")
+else:
+    upload = st.file_uploader("Lekeli bir kumaş fotoğrafı seçin", type=["jpg", "jpeg", "png"])
+
+if upload is None:
+    st.info("Başlamak için lekeli bir kumaş fotoğrafı yükleyin.", icon=":material/photo_library:")
+    st.stop()
+
+image = ImageOps.exif_transpose(Image.open(upload)).convert("RGB")
+image.thumbnail((MAX_SIDE, MAX_SIDE))
+bgr = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+
+with st.spinner("YOLO lekeleri arıyor..."):
+    boxes, scores = find_stains(model, bgr, threshold)
+
+if show_clahe:
+    left, right = st.columns(2)
+    left.image(rgb(bgr), caption="Orijinal", width="stretch")
+    right.image(rgb(clahe(bgr)), caption="CLAHE ile kontrastı artırılmış (yalnızca görüntü)", width="stretch")
+
+if not len(boxes):
+    st.success("YOLO bu fotoğrafta leke bulmadı. Soluk bir leke varsa güven eşiğini düşürmeyi deneyin.",
+               icon=":material/check_circle:")
+    st.image(rgb(bgr), width="stretch")
+    st.stop()
+
+with st.spinner("Leke kaldırılıyor..."):
+    repaired, mask, used = kaldir(bgr, boxes, method, np.random.default_rng(0))
+
+if repaired is None:
+    st.error("Bu fotoğrafta doku kopyalama için uygun temiz kumaş bulunamadı. Yöntemi \"Otomatik\" "
+             "ya da \"Telea\" yapıp tekrar deneyin.", icon=":material/error:")
+    st.image(rgb(draw_boxes(bgr, boxes, scores)), width="stretch")
+    st.stop()
+
+after_boxes, _ = find_stains(model, repaired, threshold)
+still_there = hala_var(boxes, after_boxes)
+
+c1, c2, c3 = st.columns(3)
+c1.image(rgb(draw_boxes(bgr, boxes, scores)), caption=f"1. YOLO {len(boxes)} leke buldu", width="stretch")
+c2.image(rgb(draw_mask(bgr, mask)), caption="2. Piksel işleme: leke maskesi", width="stretch")
+c3.image(rgb(draw_boxes(repaired, after_boxes)),
+         caption="3. Onarım sonrası " + ("(YOLO hâlâ leke görüyor)" if still_there else "(YOLO leke görmüyor)"),
+         width="stretch")
+
+used_name = {"doku": "doku kopyalama", "telea": "OpenCV onarımı (Telea)",
+             "doku+telea": "doku kopyalama, uygun yer bulunamayan parçalarda Telea"}[used]
+area = 100 * float((mask > 0).mean())
+m1, m2, m3 = st.columns(3)
+m1.metric("Bulunan leke", len(boxes))
+m2.metric("Maskelenen alan", f"%{area:.1f}".replace(".", ","))
+m3.metric("YOLO kontrolü", "Leke kaldı" if still_there else "Leke görünmüyor")
+st.caption(f"Kullanılan yöntem: {used_name}.")
+if still_there:
+    st.warning("YOLO onarılmış fotoğrafta aynı yerde hâlâ leke görüyor. Başka bir yöntem deneyin.",
+               icon=":material/warning:")
+else:
+    st.info("YOLO aynı yerde leke görmüyor. Yine de sonucu gözle kontrol edin; soluk iz kalmış olabilir.",
+            icon=":material/visibility:")
+
+ok, data = cv2.imencode(".jpg", stamp(repaired), [cv2.IMWRITE_JPEG_QUALITY, 92])
+st.download_button("Onarım önizlemesini indir", data.tobytes(), file_name="onarim_onizlemesi.jpg",
+                   mime="image/jpeg", icon=":material/download:")
