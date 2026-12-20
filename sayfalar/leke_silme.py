@@ -168,7 +168,7 @@ m1.metric("Bulunan leke", len(boxes), border=True)
 m2.metric("Maskelenen alan", f"%{area:.1f}".replace(".", ","), border=True)
 m3.metric("Kullanılan yöntem", used_name, border=True,
           help="Doku: aynı kumaştan temiz parça kopyalandı. Telea: kenar renkleriyle dolduruldu.")
-m4.metric("YOLO kontrolü", "Leke kaldı" if still_there else "Leke görünmüyor", border=True)
+m4.metric("YOLO kontrolü", "Leke kaldı" if still_there else "Leke yok", border=True)
 
 with st.container(border=True):
     st.subheader("Önce / sonra")
