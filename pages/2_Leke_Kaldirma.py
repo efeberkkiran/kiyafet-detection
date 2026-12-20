@@ -106,17 +106,12 @@ with st.sidebar:
     threshold = st.slider("Leke güven eşiği", 0.05, 0.80, 0.15, 0.05,
                           help="Doğrulama verisinde seçilen varsayılan: 0,15")
     method = METHODS[st.radio("Kaldırma yöntemi", list(METHODS))]
-    use_grabcut = st.toggle("Maskeyi GrabCut ile çıkar", value=False,
-                            help="Kapalı: renk farkı + Otsu eşikleme. Açık: GrabCut (renk modelleri + graf kesme) "
-                                 "lekenin sınırını yeniden çizer. Daha yavaştır.")
     show_clahe = st.toggle("Kontrastı artırılmış görünümü göster (CLAHE)", value=False)
     with st.expander("Nasıl çalışır?", icon=":material/help:"):
         st.markdown(
             "1. **YOLO** lekeyi kutuyla bulur.\n"
             "2. **Maske:** Kutunun içinde her pikselin kumaş renginden farkı (LAB renk uzayı) "
-            "hesaplanır; Otsu eşikleme ve morfolojik açma/kapama ile lekenin gerçek şekli çıkarılır. "
-            "İsteğe bağlı **GrabCut**: kutu dışı kesin kumaş, Otsu'nun bulduğu yer olası leke kabul edilir; "
-            "leke ve kumaş renkleri Gauss karışım modelleriyle öğrenilir, graf kesme sınırı netleştirir.\n"
+            "hesaplanır; Otsu eşikleme ve morfolojik açma/kapama ile lekenin gerçek şekli çıkarılır.\n"
             "3. **Kaldırma:** *Doku kopyalama* aynı kumaşın lekesiz bir yerinden en uygun parçayı "
             "alır, parlaklığını çevreye eşitler ve kenarlarını yumuşatır. *Telea* maskenin içini "
             "kenardaki renklerle doldurur. *Otomatik* önce dokuyu dener, uygun yer yoksa Telea'yı kullanır.\n"
@@ -128,9 +123,7 @@ with st.sidebar:
     with st.expander("Başarı ve sınırlar", icon=":material/query_stats:"):
         st.markdown(
             "YOLO'nun leke bulduğu 100 doğrulama fotoğrafında, onarımdan sonra YOLO'nun aynı yerde "
-            "leke görmediği fotoğraf sayısı: doku kopyalama **39**, Telea **59**, otomatik **77**. "
-            "Otomatik yöntemde maske GrabCut ile çıkarılınca **72** (maske daha dar, ~3 kat yavaş); "
-            "bu yüzden GrabCut isteğe bağlıdır.\n\n"
+            "leke görmediği fotoğraf sayısı: doku kopyalama **39**, Telea **59**, otomatik **77**.\n\n"
             "- YOLO'nun \"leke yok\" demesi onarımın göze doğal göründüğünü kanıtlamaz; soluk iz kalabilir.\n"
             "- Büyük lekelerde Telea bulanık bir yama bırakabilir.\n"
             "- Desenli kumaşta uygun temiz doku bulmak zordur.\n"
@@ -176,8 +169,7 @@ if not len(boxes):
     st.stop()
 
 with st.spinner("Leke kaldırılıyor..."):
-    repaired, mask, used = kaldir(bgr, boxes, method, np.random.default_rng(0),
-                                     "grabcut" if use_grabcut else "otsu")
+    repaired, mask, used = kaldir(bgr, boxes, method, np.random.default_rng(0))
 
 if repaired is None:
     st.error("Bu fotoğrafta doku kopyalama için uygun temiz kumaş bulunamadı. Soldan yöntemi \"Otomatik\" "
@@ -212,8 +204,8 @@ with st.container(border=True):
         st.info("YOLO aynı yerde leke görmüyor. Yine de sonucu gözle kontrol edin; soluk iz kalmış olabilir.",
                 icon=":material/visibility:")
     with st.expander("Ara adım: piksel tabanlı leke maskesi", icon=":material/layers:"):
-        st.image(rgb(draw_mask(bgr, mask)), caption="Kırmızı alan: " + ("GrabCut (GMM + graf kesme)" if use_grabcut
-                 else "LAB renk farkı + Otsu eşikleme + morfoloji") + " ile çıkarılan leke pikselleri", width="stretch")
+        st.image(rgb(draw_mask(bgr, mask)), caption="Kırmızı alan: LAB renk farkı + Otsu eşikleme + morfoloji "
+                 "ile çıkarılan leke pikselleri", width="stretch")
     ok, data = cv2.imencode(".jpg", stamp(repaired), [cv2.IMWRITE_JPEG_QUALITY, 92])
     st.download_button("Onarım önizlemesini indir", data.tobytes(), file_name="onarim_onizlemesi.jpg",
                        mime="image/jpeg", icon=":material/download:", type="primary")

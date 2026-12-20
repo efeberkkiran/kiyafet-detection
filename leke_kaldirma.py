@@ -57,40 +57,6 @@ def leke_maskesi(kare: np.ndarray, kutu) -> np.ndarray:
     return tam
 
 
-def grabcut_maskesi(kare: np.ndarray, kutu, tur: int = 5) -> np.ndarray:
-    """GrabCut ile leke maskesi: kutunun dışı kesin kumaş, Otsu'nun leke dediği yerler olası leke,
-    kutunun geri kalanı olası kumaş. Renk modelleri (GMM) ve graf kesme sınırı netleştirir."""
-    h, w = kare.shape[:2]
-    x0, y0, x1, y1 = [int(round(v)) for v in kutu]
-    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(w, x1), min(h, y1)
-    otsu = leke_maskesi(kare, kutu)
-    if x1 - x0 < 6 or y1 - y0 < 6:
-        return otsu
-    pay = max(6, int(0.25 * max(x1 - x0, y1 - y0)))
-    ax, ay, bx, by = max(0, x0 - pay), max(0, y0 - pay), min(w, x1 + pay), min(h, y1 + pay)
-    parca = kare[ay:by, ax:bx]
-    gc = np.full(parca.shape[:2], cv2.GC_BGD, np.uint8)
-    gc[y0 - ay:y1 - ay, x0 - ax:x1 - ax] = cv2.GC_PR_BGD
-    cekirdek = cv2.erode(otsu[ay:by, ax:bx], np.ones((5, 5), np.uint8)) > 0
-    gc[cekirdek & (gc == cv2.GC_PR_BGD)] = cv2.GC_PR_FGD
-    if not (gc == cv2.GC_PR_FGD).any():
-        return otsu
-    try:
-        cv2.grabCut(parca, gc, None, np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64),
-                    tur, cv2.GC_INIT_WITH_MASK)
-    except cv2.error:
-        return otsu
-    maske = np.isin(gc, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8) * 255
-    if maske.sum() == 0:
-        return otsu
-    e = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    maske = cv2.morphologyEx(maske, cv2.MORPH_CLOSE, e)
-    maske = cv2.dilate(maske, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(3, pay // 4) + 1,) * 2))
-    tam = np.zeros((h, w), np.uint8)
-    tam[ay:by, ax:bx] = maske
-    return tam
-
-
 # ---------------------------------------------------------------- 2) kaldırma
 
 def telea(kare: np.ndarray, maske: np.ndarray) -> np.ndarray:
@@ -137,13 +103,11 @@ def doku(kare: np.ndarray, maske: np.ndarray, engel: np.ndarray, rng) -> np.ndar
     return np.clip(cikti, 0, 255).astype(np.uint8)
 
 
-def kaldir(kare: np.ndarray, kutular, yontem: str, rng, maske_yontemi: str = "otsu"):
-    """Tüm lekeleri kaldırır. (sonuç, maske, kullanılan yöntem) döndürür.
-    maske_yontemi: "otsu" (renk farkı + Otsu eşikleme) ya da "grabcut"."""
-    maske_bul = grabcut_maskesi if maske_yontemi == "grabcut" else leke_maskesi
+def kaldir(kare: np.ndarray, kutular, yontem: str, rng):
+    """Tüm lekeleri kaldırır. (sonuç, maske, kullanılan yöntem) döndürür."""
     maske = np.zeros(kare.shape[:2], np.uint8)
     for k in kutular:
-        maske |= maske_bul(kare, k)
+        maske |= leke_maskesi(kare, k)
     if yontem == "telea":
         return telea(kare, maske), maske, "telea"
     engel = cv2.dilate(maske, np.ones((15, 15), np.uint8))
