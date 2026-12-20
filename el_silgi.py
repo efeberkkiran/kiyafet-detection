@@ -368,12 +368,34 @@ def ekran_cek(canli, mesaj=None):
     return yaz(gor, satirlar)
 
 
+def gercek_leke_mi(yol, kutular, kare_boyut):
+    """YOLO kutularından biri, veri setinde elle etiketlenmiş bir lekeyle örtüşüyor mu?
+    (Desen, logo ya da baskıyı leke sanan örnekler demoda gösterilmesin.)"""
+    etiket = yol.parent.parent.parent / "labels" / yol.parent.name / f"{yol.stem}.txt"
+    if not etiket.is_file():
+        return False
+    h, w = kare_boyut
+    for satir in etiket.read_text(encoding="utf-8").splitlines():
+        p = satir.split()
+        if len(p) < 5 or p[0] != "1":
+            continue
+        cx, cy, bw, bh = map(float, p[1:5])
+        e = ((cx - bw / 2) * w, (cy - bh / 2) * h, (cx + bw / 2) * w, (cy + bh / 2) * h)
+        for k in kutular:
+            ix = max(0, min(e[2], k[2]) - max(e[0], k[0]))
+            iy = max(0, min(e[3], k[3]) - max(e[1], k[1]))
+            birlesim = (e[2] - e[0]) * (e[3] - e[1]) + (k[2] - k[0]) * (k[3] - k[1]) - ix * iy
+            if birlesim > 0 and ix * iy / birlesim > 0.3:
+                return True
+    return False
+
+
 def ornek_fotograf(leke_modeli) -> "Silgi | None":
     if not ORNEK_KLASOR.is_dir():
         return None
     yollar = [p for p in ORNEK_KLASOR.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"}]
     random.shuffle(yollar)
-    for yol in yollar[:40]:
+    for yol in yollar[:80]:
         kare = cv2.imdecode(np.fromfile(str(yol), np.uint8), cv2.IMREAD_COLOR)
         if kare is None:
             continue
@@ -381,7 +403,7 @@ def ornek_fotograf(leke_modeli) -> "Silgi | None":
         if max(h, w) < 900:  # küçük fotoğrafı büyüt ki silgi rahat kullanılsın
             kare = cv2.resize(kare, None, fx=900 / max(h, w), fy=900 / max(h, w), interpolation=cv2.INTER_CUBIC)
         silgi = Silgi(leke_modeli, kare)
-        if not silgi.hazir:
+        if not silgi.hazir or not gercek_leke_mi(yol, silgi.kutular, kare.shape[:2]):
             continue
         silgi.silinen[:] = 255  # tamamen silinince YOLO temiz diyor mu? Demo için öyle örnekler seçilir
         if silgi.kontrol():
