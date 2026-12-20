@@ -13,6 +13,7 @@ PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR))
 
 from leke_kaldirma import hala_var, kaldir  # noqa: E402
+from leke_turu import ONERI, tahmin_et  # noqa: E402
 
 MODEL_PATH = PROJECT_DIR / "models" / "defect_detector_yolo26n.pt"
 STAIN = 1
@@ -106,7 +107,10 @@ with st.sidebar:
             "3. **Kaldırma:** *Doku kopyalama* aynı kumaşın lekesiz bir yerinden en uygun parçayı "
             "alır, parlaklığını çevreye eşitler ve kenarlarını yumuşatır. *Telea* maskenin içini "
             "kenardaki renklerle doldurur. *Otomatik* önce dokuyu dener, uygun yer yoksa Telea'yı kullanır.\n"
-            "4. **Kontrol:** YOLO onarılmış fotoğrafta aynı yerde leke arar."
+            "4. **Kontrol:** YOLO onarılmış fotoğrafta aynı yerde leke arar.\n"
+            "5. **Leke türü:** Maskedeki pikseller ile çevredeki kumaş karşılaştırılır; lekenin ışığı "
+            "hangi renkte emdiği (optik yoğunluk), LAB a/b farkı ve HSV renk tonu çıkarılır. Bu renk "
+            "imzası etiketli örneklerle en yakın komşu yöntemiyle karşılaştırılır."
         )
     with st.expander("Başarı ve sınırlar", icon=":material/query_stats:"):
         st.markdown(
@@ -116,7 +120,11 @@ with st.sidebar:
             "- Büyük lekelerde Telea bulanık bir yama bırakabilir.\n"
             "- Desenli kumaşta uygun temiz doku bulmak zordur.\n"
             "- CLAHE görünümü yalnızca gözle incelemek içindir: hazır modele CLAHE'li görüntü vermek "
-            "ya da modeli CLAHE ile yeniden eğitmek leke tespitini ölçülebilir biçimde iyileştirmedi."
+            "ya da modeli CLAHE ile yeniden eğitmek leke tespitini ölçülebilir biçimde iyileştirmedi.\n"
+            "- **Leke türü (ön deneme):** 115 fotoğrafta (75 ayrı kaynak fotoğraf) aynı fotoğrafın kopyaları "
+            "dışarıda tutularak ölçüldü: doğruluk **%70** (hep en sık türü söylemek %29). Mürekkep 30/30, "
+            "kan 15/21; kahve ile kimchi sosu renkçe çok benzediği için sık karışıyor. Yalnızca bu 4 tür "
+            "tanınır; başka bir leke de bunlardan birine benzetilir."
         )
 
 source = st.segmented_control("Fotoğraf kaynağı", ("Dosya yükle", "Kamera"), default="Dosya yükle", required=True)
@@ -180,6 +188,19 @@ if still_there:
 else:
     st.info("YOLO aynı yerde leke görmüyor. Yine de sonucu gözle kontrol edin; soluk iz kalmış olabilir.",
             icon=":material/visibility:")
+
+st.subheader("Leke türü tahmini (ön deneme)")
+st.caption("Yalnızca 4 tür tanınır: kahve, kan, mürekkep, kimchi sosu. Doğruluk yaklaşık %70; "
+           "sonucu bir ipucu olarak görün.")
+for i, box in enumerate(boxes, 1):
+    tur, pay = tahmin_et(bgr, box)
+    if tur is None:
+        st.write(f"**Leke {i}:** Renk okunamadı (leke çok küçük ya da kumaşla aynı renkte).")
+        continue
+    oranlar = ", ".join(f"{t} %{100 * p:.0f}" for t, p in pay.items())
+    st.write(f"**Leke {i}: {tur}**  ·  benzer örneklerin oyu: {oranlar}")
+    for t in (("kahve", "sos (kimchi)") if tur == "kahve veya sos" else (tur,)):
+        st.caption(f"{t.capitalize()} için öneri: {ONERI[t]}")
 
 ok, data = cv2.imencode(".jpg", stamp(repaired), [cv2.IMWRITE_JPEG_QUALITY, 92])
 st.download_button("Onarım önizlemesini indir", data.tobytes(), file_name="onarim_onizlemesi.jpg",
