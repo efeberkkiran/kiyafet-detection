@@ -1,12 +1,22 @@
-# FabricGuard AI
+# FabricGuard AI: YOLO ile Leke Tespiti ve Piksel Tabanlı Leke Silme
 
-FabricGuard AI, bir kumaş veya kıyafet fotoğrafında **delik / yırtık** ve **leke** gibi kusurları işaretler, kumaş türünü tahmin eder ve baskın rengi bulur.
+FabricGuard AI bir kumaş ya da kıyafet fotoğrafındaki **lekeyi bulur ve siler**:
+
+1. **YOLO** lekeyi kutuyla bulur.
+2. **Piksel tabanlı görüntü işleme** lekenin gerçek şeklini çıkarır (LAB renk farkı, Otsu eşikleme, morfolojik açma/kapama).
+3. Leke **silinir**: aynı kumaşın temiz bir yerinden doku kopyalanır, uygun yer yoksa OpenCV Telea onarımı kullanılır.
+4. **YOLO** onarılmış fotoğrafa tekrar bakar ve lekenin gidip gitmediğini doğrular.
+
+YOLO'nun bulduğu 100 doğrulama fotoğrafında, otomatik yöntemle silmeden sonra YOLO 77 fotoğrafta aynı yerde leke görmedi.
+**El Silgisi** demosunda ise leke kamerada iki parmakla silinir (YOLO + el modeli + piksel işleme).
+
+Uygulama açılınca **Leke Silme** sayfası gelir. Önceki sürümün kusur tespiti (delik/yırtık, leke, kumaş türü, renk) menüdeki **Kusur Tespiti** sayfasında durur.
 
 ## Kullanım senaryosu
 
 İkinci el kıyafet satışında alıcı ile satıcı arasındaki anlaşmazlıkların önemli bir kısmı ilanda belirtilmeyen kusurlardan doğar. FabricGuard AI, satıcının ilan öncesinde gözden kaçırdığı delik, yırtık ve lekeleri **hatırlatan bir yardımcıdır**: kusurları fotoğrafta işaretler, kumaş türü ve renk gibi ilan bilgilerini önerir ve indirilebilir bir durum raporu üretir. Kesin karar vermez; işaretlenen yerlerin gözle kontrol edilmesi gerekir.
 
-## Uygulamanın özellikleri
+## Kusur Tespiti sayfasının özellikleri
 
 - Dosya yükleme veya kamerayla çekim; birden çok fotoğrafı birlikte inceleme ve özet tablo (CSV).
 - Kusur sonucu, kusur türü başına sayı ve yaklaşık kapladığı alan, kusur tablosu (tür, model skoru, konum).

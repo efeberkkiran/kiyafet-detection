@@ -1,4 +1,4 @@
-"""Leke kaldırma: YOLO lekeyi bulur, piksel tabanlı görüntü işleme kaldırır, YOLO tekrar kontrol eder."""
+"""Leke silme (ana sayfa): YOLO lekeyi bulur, piksel tabanlı görüntü işleme kaldırır, YOLO tekrar kontrol eder."""
 
 import sys
 from pathlib import Path
@@ -24,7 +24,7 @@ METHODS = {
     "OpenCV onarımı (Telea)": "telea",
 }
 
-st.set_page_config(page_title="Leke Kaldırma · FabricGuard AI", page_icon="🧵", layout="wide")
+st.set_page_config(page_title="FabricGuard AI · Leke Silme", page_icon="🧽", layout="wide")
 
 
 @st.cache_resource
@@ -79,7 +79,7 @@ def rgb(bgr):
 STEPS = ("Bul (YOLO)", "Maskele", "Kaldır", "Kontrol (YOLO)")
 
 
-st.title("🧽 Leke Kaldırma")
+st.title("🧽 FabricGuard AI · Leke Silme")
 st.markdown("YOLO lekeyi bulur, **piksel tabanlı görüntü işleme** lekeyi maskeler ve fotoğraftan kaldırır, "
             "YOLO sonucu yeniden kontrol eder.")
 st.markdown("  →  ".join(f":blue-badge[{i}. {adim}]" for i, adim in enumerate(STEPS, 1)))
