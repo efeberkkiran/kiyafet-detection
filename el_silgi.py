@@ -294,7 +294,7 @@ class Silgi:
         sonra = lekeleri_bul(self.model, self.goruntu())
         kaldi = hala_var(self.kutular, sonra)
         self.sonuc_metni = ("YOLO hâlâ leke görüyor - silmeye devam et", (255, 190, 60)) if kaldi else \
-                           ("YOLO kontrolü: leke kalmadı ✓", (90, 230, 120))
+                           ("YOLO kontrolü: leke kalmadı", (90, 230, 120))
         return not kaldi
 
 
