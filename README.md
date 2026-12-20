@@ -16,6 +16,20 @@ FabricGuard AI, bir kumaş veya kıyafet fotoğrafında **delik / yırtık** ve 
 - Telefon fotoğraflarının yönü (EXIF) düzeltilir.
 - Sol menüde "Model başarısı" ve "Sınırlamalar" açıklamaları.
 
+## El Silgisi (bilgisayarda, kamerayla)
+
+İki modeli birleştiren etkileşimli demo. Streamlit sitesinde değil, kameralı bir bilgisayarda çalışır:
+
+1. **YOLO** (bizim leke modeli) lekeyi bulur.
+2. **Piksel tabanlı işleme** lekenin maskesini (LAB renk farkı + Otsu + morfoloji) ve lekesiz halini hazırlar.
+3. **El modeli** (MediaPipe Hands, 21 eklem noktası) parmakları izler:
+   sadece işaret parmağı açık → imleç, işaret + orta parmak açık → silgi.
+4. Silginin geçtiği yerde maskenin içi lekesiz görüntüyle değiştirilir; leke bitince YOLO yeniden kontrol eder.
+
+Windows'ta `EL_SILGI.bat` ile açılır (ilk açılışta MediaPipe ayrı bir `.venv_el` ortamına kurulur).
+Tuşlar: BOŞLUK kameradan fotoğraf, F örnek fotoğraf, C YOLO kontrolü, R sıfırla, +/- silgi boyutu, S kaydet, Q çıkış.
+MediaPipe yoksa yedek olarak poz YOLO'su (`models/yolo26n-pose.pt`) + ten rengiyle parmak ucu kullanılır.
+
 ## Kusur modelinin başarısı
 
 Ölçüm, `fabricguard_v8` **test** bölümünde yapıldı (940 fotoğraf). Test bölümü yalnızca bu son ölçümde kullanıldı; eşik ve model seçimi doğrulama bölümüne göre yapıldı.
